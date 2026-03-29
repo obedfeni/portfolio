@@ -59,17 +59,32 @@ def load_meta():
 def save_meta(data):
     service = get_drive_service()
     json_bytes = json.dumps(data, indent=2).encode("utf-8")
+
     res = service.files().list(
         q=f"'{get_folder_id()}' in parents and name='_metadata.json' and trashed=false",
-        fields="files(id)").execute()
+        fields="files(id)"
+    ).execute()
+
     files = res.get("files", [])
-    media = MediaIoBaseUpload(io.BytesIO(json_bytes), mimetype="application/json")
+
+    media = MediaIoBaseUpload(
+        io.BytesIO(json_bytes),
+        mimetype="application/json",
+        resumable=True
+    )
+
     if files:
-        service.files().update(fileId=files[0]["id"], media_body=media).execute()
+        # ✅ FIX: include body
+        service.files().update(
+            fileId=files[0]["id"],
+            body={"name": "_metadata.json"},   # 👈 IMPORTANT
+            media_body=media
+        ).execute()
     else:
         service.files().create(
             body={"name": "_metadata.json", "parents": [get_folder_id()]},
-            media_body=media).execute()
+            media_body=media
+        ).execute()
 
 # ─── HELPERS ──────────────────────────────────────────────────────────────────
 def file_icon(filename):
